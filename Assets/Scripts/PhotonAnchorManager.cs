@@ -251,6 +251,14 @@ public class PhotonAnchorManager : MonoBehaviourPunCallbacks
     Coroutine m_GetLoggedInUserRetryCall;
     int m_GetLoggedInUserAttempts;
 
+#if SSA_AUTOTEST
+    static int MaxGetLoggedInUserRetries => SSAAutoTest.MaxGetUserRetries(k_MaxGetLoggedInUserRetries);
+    static float GetLoggedInUserRetryDelaySec => SSAAutoTest.GetUserRetryDelaySec(k_GetLoggedInUserRetryDelaySec);
+#else
+    const int MaxGetLoggedInUserRetries = k_MaxGetLoggedInUserRetries;
+    const float GetLoggedInUserRetryDelaySec = k_GetLoggedInUserRetryDelaySec;
+#endif
+
 
     #region [Monobehaviour Methods]
 
@@ -319,7 +327,7 @@ public class PhotonAnchorManager : MonoBehaviourPunCallbacks
 
     bool TryScheduleLoggedInUserRetry(string why)
     {
-        if (m_GetLoggedInUserAttempts >= k_MaxGetLoggedInUserRetries)
+        if (m_GetLoggedInUserAttempts >= MaxGetLoggedInUserRetries)
         {
             Sampleton.LogError(
                 $"{nameof(GetLoggedInUserCallback)}: giving up after {m_GetLoggedInUserAttempts} attempt(s) ({why})."
@@ -328,19 +336,27 @@ public class PhotonAnchorManager : MonoBehaviourPunCallbacks
         }
 
         Sampleton.Log(
-            $"{nameof(GetLoggedInUserCallback)}: {why}; retrying GetLoggedInUser in {k_GetLoggedInUserRetryDelaySec:0}s " +
-            $"(attempt {m_GetLoggedInUserAttempts}/{k_MaxGetLoggedInUserRetries})...",
+            $"{nameof(GetLoggedInUserCallback)}: {why}; retrying GetLoggedInUser in {GetLoggedInUserRetryDelaySec:0}s " +
+            $"(attempt {m_GetLoggedInUserAttempts}/{MaxGetLoggedInUserRetries})...",
             LogType.Warning
         );
 
         if (m_GetLoggedInUserRetryCall is not null)
             StopCoroutine(m_GetLoggedInUserRetryCall);
-        m_GetLoggedInUserRetryCall = StartCoroutine(DelayCall(RequestLoggedInUser, k_GetLoggedInUserRetryDelaySec));
+        m_GetLoggedInUserRetryCall = StartCoroutine(DelayCall(RequestLoggedInUser, GetLoggedInUserRetryDelaySec));
         return true;
     }
 
     void GetLoggedInUserCallback(Message msg)
     {
+#if SSA_AUTOTEST
+        if (SSAAutoTest.ConsumeGetUserFault())
+        {
+            Sampleton.LogError($"{nameof(GetLoggedInUserCallback)}: FAILED: INJECTED_FAULT");
+            TryScheduleLoggedInUserRetry("INJECTED_FAULT");
+            return;
+        }
+#endif
         if (msg.IsError)
         {
             var err = msg.GetError();

@@ -1849,8 +1849,6 @@ MonoBehaviour:
   _addNewPointsToFront: 0
   _forwardElement: {fileID: 0}
   _canvas: {fileID: 1538480874}
-  _coneCastingEnabled: 0
-  _debugDrawCone: 0
 --- !u!114 &1538480869
 MonoBehaviour:
   m_ObjectHideFlags: 0
